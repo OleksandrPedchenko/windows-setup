@@ -11,6 +11,10 @@ test('same-version checksum change is a refreshed image', () => {
   assert.equal(compare(old, old), 'up-to-date');
   assert.equal(compare(old, { ...old, version: '0' }), 'version-changed');
   assert.equal(compare({ filename: 'tool.iso', version: '1' }, { filename: 'tool.iso', version: '1' }), 'identity-unknown');
+  assert.equal(compare(old, { ...old, filename: 'renamed.iso' }), 'metadata-changed');
+  assert.equal(compare(old, { ...old, sizeBytes: 123 }), 'metadata-changed');
+  assert.equal(compare({ filename: 'tool.iso', version: '1' }, { filename: 'tool.iso', version: '1', sha256: 'a'.repeat(64) }), 'checksum-available');
+  assert.equal(compare(old, { filename: 'renamed.iso', version: '1' }), 'identity-unknown');
 });
 
 test('lock serialization is stable, ordered, and excludes URLs', async () => {

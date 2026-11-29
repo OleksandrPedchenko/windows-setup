@@ -1,0 +1,13 @@
+[Unit]
+Description=Check Ventoy artifacts and propose lock updates
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ventoy
+WorkingDirectory=/opt/ventoy-toolkit
+EnvironmentFile=-/etc/ventoy-toolkit.env
+Environment=GIT_TERMINAL_PROMPT=0
+TimeoutStartSec=20min
+ExecStart=/usr/bin/npm run --silent automation -- update

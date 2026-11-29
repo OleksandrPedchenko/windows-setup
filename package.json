@@ -6,7 +6,8 @@
   "scripts": {
     "build": "tsc",
     "test": "npm run build && node --test \"dist/tests/*.test.js\"",
-    "toolkit": "npm run build --silent && node dist/src/cli.js"
+    "toolkit": "npm run build --silent && node dist/src/cli.js",
+    "automation": "npm run build --silent && node dist/src/automation-cli.js"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

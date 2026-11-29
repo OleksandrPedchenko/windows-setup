@@ -35,6 +35,6 @@ The Phase 1 completion check is: a descriptor can be discovered, its upstream me
 - **Phase 2 (in progress):** add verified local imports and broaden the official collection with Debian, Ubuntu LTS, and Proxmox Backup Server. Add specialized providers only when a verified source requires one. See [Phase 2 design](phase2-design.md).
 - **Phase 3 (in progress):** local build output, optional profiles, storage planning, safe USB sync, per-drive installed state, and verification. Never format a USB or delete unrelated files. See [Phase 3 design](phase3-design.md).
 - **Phase 4 (in progress):** Ventoy configuration generated only for selected artifacts, with an editable base file, GUI theme settings, and opt-in unattended installation and injection references. See [Phase 4 design](phase4-design.md).
-- **Phase 5:** homelab scheduling, update PRs, notifications, and optional boot testing. Keep the CLI independent of any scheduler.
+- **Phase 5 (in progress):** a homelab systemd timer for metadata-only update PRs, optional Telegram notifications, and a separate persistent cache refresh command. See [Phase 5 design](phase5-design.md) and [deployment guide](phase5-deployment.md). GitHub Actions scheduling and QEMU boot tests remain optional follow-ups.
 
 Phases 2–5 need explicit authorization before implementation, as requested in the original brief. Open work as PRs against `main` and preserve the PowerShell downloader's supported invocation in future moves.

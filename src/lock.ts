@@ -3,15 +3,18 @@ import type { ResolvedArtifact } from './providers.js';
 
 export type LockEntry = Pick<ResolvedArtifact, 'filename' | 'version' | 'sha256' | 'sizeBytes'>;
 export type Lock = Record<string, LockEntry>;
-export type Status = 'previously-unresolved' | 'up-to-date' | 'version-changed' | 'refreshed-image' | 'upstream-image-changed' | 'identity-unknown';
+export type Status = 'previously-unresolved' | 'up-to-date' | 'version-changed' | 'refreshed-image' | 'upstream-image-changed' | 'metadata-changed' | 'checksum-available' | 'identity-unknown';
 
 const hash = /^[a-f\d]{64}$/i;
 
 export function compare(previous: LockEntry | undefined, current: LockEntry): Status {
   if (!previous) return 'previously-unresolved';
   if (previous.version && current.version && previous.version !== current.version) return 'version-changed';
+  if (!previous.sha256 && current.sha256) return 'checksum-available';
+  if (previous.sha256 && !current.sha256) return 'identity-unknown';
   if (previous.sha256 && current.sha256) {
     if (previous.sha256.toLowerCase() !== current.sha256.toLowerCase()) return previous.version === current.version ? 'refreshed-image' : 'upstream-image-changed';
+    if (previous.filename !== current.filename || previous.sizeBytes !== current.sizeBytes) return 'metadata-changed';
     return 'up-to-date';
   }
   if (previous.filename !== current.filename || (previous.sizeBytes && current.sizeBytes && previous.sizeBytes !== current.sizeBytes)) return 'upstream-image-changed';

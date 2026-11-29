@@ -79,8 +79,9 @@ export async function main(args: string[], options: Options = {}): Promise<numbe
       const previous = lock[artifact.destination];
       try {
         const current = lockEntry(await resolveMetadata(artifact.descriptor, fetcher));
-        next[artifact.destination] = current;
-        results.push({ destination: artifact.destination, status: compare(previous, current), ...(previous && { previous }), current });
+        const status = compare(previous, current);
+        next[artifact.destination] = (status === 'identity-unknown' || status === 'up-to-date') && previous ? previous : current;
+        results.push({ destination: artifact.destination, status, ...(previous && { previous }), current });
       } catch (error) {
         if (previous) next[artifact.destination] = previous;
         results.push({ destination: artifact.destination, status: error instanceof ManualSourceError ? 'manual-check-required' : 'source-unavailable', ...(previous && { previous }), error: error instanceof ManualSourceError ? 'manual download required' : String(error) });
