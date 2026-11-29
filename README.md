@@ -1,8 +1,38 @@
 # windows-setup
 
-A small, configuration-driven PowerShell utility that downloads Windows application installers through WinGet, µTorrent Classic from its publisher, and optional ISO files from Google Drive. It does not install applications.
+This repository contains a Ventoy artifact toolkit and a configuration-driven PowerShell utility for downloading Windows application installers. The PowerShell utility uses WinGet, µTorrent Classic's publisher, and optional Google Drive ISO files; it does not install applications.
 
-The repository now uses `drive/` as the future Ventoy USB content tree. The existing downloader lives in `drive/Tools/Scripts/`; the proposed TypeScript toolkit is tracked in [next steps](docs/next-steps.md) and has not been implemented. The original [project brief](docs/ventoy-toolkit-brief.md) is saved for later work.
+The repository uses `drive/` as the Ventoy USB content tree. The existing downloader lives in `drive/Tools/Scripts/`. A separate TypeScript toolkit discovers artifact descriptors, checks upstream metadata, caches verified files, and prepares a local output directory or an existing Ventoy data partition. The original [project brief](docs/ventoy-toolkit-brief.md) is saved for reference.
+
+## Ventoy toolkit
+
+Requires Node.js 22 or later. From the repository root:
+
+```bash
+npm ci
+npm run toolkit -- validate
+npm run toolkit -- list
+npm run toolkit -- check-updates
+npm run --silent toolkit -- check-updates --report json
+npm run toolkit -- check-updates --write-lock
+npm run toolkit -- download ISO/Servers/Proxmox.iso
+npm run toolkit -- download ISO/Recovery/HirensBootCD.iso
+npm run toolkit -- import ISO/Windows/Windows11.iso ~/Downloads/Windows11.iso
+npm run toolkit -- plan --profile essential
+npm run toolkit -- build --output ./build/ventoy --profile essential --dry-run
+npm run toolkit -- build --output ./build/ventoy --profile essential
+npm run toolkit -- sync --target /Volumes/Ventoy --profile essential --dry-run
+npm run toolkit -- sync --target /Volumes/Ventoy --profile essential
+npm run toolkit -- verify --target /Volumes/Ventoy
+```
+
+`check-updates` is read-only unless `--write-lock` is given. It reads only metadata and never downloads an ISO. `download` requires a matching lock entry, resolves the source again, and places the file in a cache outside Git. `import` accepts a local ISO for a known destination with a locked official SHA-256; it checks the file and copies it into the same cache without a network request. Set `VENTOY_TOOLKIT_CACHE` or pass `--cache PATH` to choose the cache. The default is `~/.cache/ventoy-toolkit` on macOS/Linux and `%LOCALAPPDATA%\ventoy-toolkit` on Windows. Large files stream to temporary `.part` files and are promoted only after size and SHA-256 checks. There is no resume support yet.
+
+`build` and `sync` generate Ventoy menu entries for the selected profile from `drive/ventoy/ventoy.json` and descriptor metadata. The base file stays editable and unchanged. Optional unattended answer files and driver injection archives can be referenced from descriptors after placing them under `drive/ventoy/`; none are enabled by default. See the [Ventoy configuration guide](docs/toolkit.md#ventoy-configuration).
+
+For a homelab, `npm run automation -- update` checks upstream metadata and opens a lock-file PR when an image meaningfully changes. It runs from a clean dedicated checkout on `main`, requires authenticated `gh`, and never downloads an ISO. `npm run automation -- cache --profile essential --cache /srv/ventoy-cache` separately refreshes the persistent verified cache after lock updates are approved. See [Phase 5 deployment](docs/phase5-deployment.md) for systemd units and optional Telegram notifications.
+
+The descriptors include Debian netinst, Ubuntu Desktop LTS, Proxmox VE and Backup Server, Rescuezilla, Hiren's BootCD PE x64, and Windows 10/11 English x64. Hiren's version and publisher SHA-256 are checked from its official page; the ISO downloads through the official link and is verified before caching. Windows metadata checks run automatically on macOS; `download` obtains a fresh official ISO link and streams the ISO into the verified cache. Microsoft sometimes rejects link generation even after session registration, so an unattended download can still fail; `import` provides a verified fallback for a browser-downloaded ISO. `build` and `sync` require the selected ISOs to be in the verified cache first. They never format a drive or remove unrelated files. `sync` does not detect whether Ventoy is installed, so point `--target` at the correct existing data partition. See the [toolkit guide](docs/toolkit.md) for details. The repository is available under the [MIT license](LICENSE).
 
 ## Requirements
 

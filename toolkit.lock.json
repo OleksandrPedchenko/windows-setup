@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "artifacts": {
+    "ISO/Linux/Debian.iso": {
+      "filename": "debian-13.8.0-amd64-netinst.iso",
+      "version": "13.8.0",
+      "sha256": "3770c7a54890f7574a68a8b402e553806a81d6bccfb379554caad3a9a857931e"
+    },
+    "ISO/Linux/UbuntuDesktop.iso": {
+      "filename": "ubuntu-26.04.1-desktop-amd64.iso",
+      "version": "26.04.1",
+      "sha256": "601e30fbf5d97759367c632e2c33630665039b7e2158fd068403da3ccf1bda1f"
+    },
+    "ISO/Recovery/HirensBootCD.iso": {
+      "filename": "HBCD_PE_x64.iso",
+      "version": "1.0.8",
+      "sha256": "8c4c670c9c84d6c4b5a9c32e0aa5a55d8c23de851d259207d54679ea774c2498",
+      "sizeBytes": 3291686912
+    },
+    "ISO/Recovery/Rescuezilla.iso": {
+      "filename": "rescuezilla-2.6.2-64bit.resolute.iso",
+      "version": "2.6.2",
+      "sha256": "20dfdad31d3da56b8dd3978159721f19071916f65e123003a850fdecec85ae3f",
+      "sizeBytes": 1722134528
+    },
+    "ISO/Servers/Proxmox.iso": {
+      "filename": "proxmox-ve_9.3-1.iso",
+      "version": "9.3-1",
+      "sha256": "cc4fc97b9ac3a5712ad5b665195753571923a18e11f5c2ebb113fdc29a50bd36"
+    },
+    "ISO/Servers/ProxmoxBackupServer.iso": {
+      "filename": "proxmox-backup-server_4.2-1.iso",
+      "version": "4.2-1",
+      "sha256": "2fb299deac3929253712c9c3dfc9237edbe70af83c8848467616b771a1d5453e"
+    },
+    "ISO/Windows/Windows10.iso": {
+      "filename": "Windows10-English-x64.iso",
+      "version": "22H2",
+      "sha256": "a6f470ca6d331eb353b815c043e327a347f594f37ff525f17764738fe812852e"
+    },
+    "ISO/Windows/Windows11.iso": {
+      "filename": "Windows11-English-x64.iso",
+      "version": "26H2",
+      "sha256": "bd4307df32bc8af33b39ccecb1174aeb345386630f89a2b86c7a4e36b55ea650"
+    }
+  }
+}

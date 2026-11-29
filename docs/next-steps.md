@@ -4,12 +4,16 @@ This repository is the starting point. The original [Ventoy toolkit brief](vento
 
 ## Current boundary
 
-- `drive/` is the proposed USB content tree. At present it contains only the existing Windows downloader and its configuration. An ISO directory and `drive/ventoy/ventoy.json` should appear when their contents are actually implemented; empty placeholder files would be copied to a USB drive.
+- `drive/` is the USB content tree. It contains the existing Windows downloader, ISO descriptors, and the editable Ventoy base configuration.
 - `tests/`, `docs/`, `.github/`, and `validate.ps1` are repository tooling and stay outside `drive/`.
-- Do not copy `*.json` descriptors to a prepared drive. Ordinary tracked JSON such as `packages.json` and future `ventoy.json` is copied normally. Exclude ignored local configuration and generated `downloads/` directories from any build or sync.
-- The existing downloader still uses PowerShell and WinGet. The proposed Ventoy toolkit will use Node.js and TypeScript and must not silently change the downloader's prompts, flags, or config format.
+- Do not copy `*.json` descriptors to a prepared drive. Ordinary tracked JSON such as `packages.json` is copied normally; `ventoy.json` is generated from its editable base. Exclude ignored local configuration and generated `downloads/` directories from any build or sync.
+- The existing downloader still uses PowerShell and WinGet. The new Ventoy metadata and cache toolkit uses Node.js and TypeScript without changing the downloader's prompts, flags, or config format.
 
-## Phase 1: separate PRs, in order
+## Phase 1 implementation record
+
+The Phase 1 TypeScript implementation is described in [the toolkit guide](toolkit.md). Its descriptor discovery, four providers, lock checks, cache downloader, official examples, and tests were added after the layout PR. The original task list is kept below as a record of its intended scope.
+
+### Original task list
 
 1. **Foundation and descriptor discovery.** Add the minimal Node.js/TypeScript setup and a CLI with `list` and `validate`. Recursively find files matching a documented `.<artifact-extension>.json` convention under `drive/`, derive destination paths by removing only the final `.json`, and reject malformed descriptors or paths escaping `drive/`. Keep `packages.json`, `packages.encrypted.json`, and `ventoy.json` outside descriptor discovery. Add focused local tests.
 2. **Provider metadata and lock file.** Implement `direct`, `github-release`, `checksum-index`, and `manual` metadata resolution using official sources. Keep providers independent of Ventoy, profiles, cache, and USB sync. Add a deterministic `toolkit.lock.json` keyed by destination path, without expiring URLs, credentials, or a claim that a binary was downloaded. Make `check-updates` read-only by default and write only with `--write-lock`. Retain old lock entries when a provider fails; report the failure. Test same-version checksum changes and ambiguous comparisons.
@@ -24,13 +28,13 @@ The Phase 1 completion check is: a descriptor can be discovered, its upstream me
 - **Update identity:** compare official SHA-256 first. A version string alone cannot prove the image is unchanged. Report weaker signals separately and never call provider failure “up to date.”
 - **Cache identity:** key by verified content checksum when available; retain the destination-path and lock relationship separately. Keep older verified files when a new download fails.
 - **Lock semantics:** the lock is resolved upstream metadata in Git, not the installed state of any USB drive.
-- **Microsoft:** research documented official mechanisms before implementing this provider. Keep it out of Phase 1 if reliable automation cannot be verified; a manual descriptor is acceptable.
+- **Microsoft:** the provider now registers a session and has obtained live official Windows 10/11 x64 links on macOS, but Microsoft also intermittently rejects fresh sessions. Find a dependable official link flow before promising unattended downloads. Phase 2 adds a verified local import fallback.
 
 ## Later phases
 
-- **Phase 2:** Microsoft and other specialized providers, manual imports, and a broader collection of verified descriptors.
-- **Phase 3:** local build output, optional profiles, storage planning, safe USB sync, per-drive installed state, and verification. Never format a USB or delete unrelated files by default.
-- **Phase 4:** Ventoy configuration generated only for selected artifacts, with a clear boundary between generated and manually maintained sections. Verify Ventoy keys against official documentation.
-- **Phase 5:** homelab scheduling, update PRs, notifications, and optional boot testing. Keep the CLI independent of any scheduler.
+- **Phase 2 (in progress):** add verified local imports and broaden the official collection with Debian, Ubuntu LTS, and Proxmox Backup Server. Add specialized providers only when a verified source requires one. See [Phase 2 design](phase2-design.md).
+- **Phase 3 (in progress):** local build output, optional profiles, storage planning, safe USB sync, per-drive installed state, and verification. Never format a USB or delete unrelated files. See [Phase 3 design](phase3-design.md).
+- **Phase 4 (in progress):** Ventoy configuration generated only for selected artifacts, with an editable base file, GUI theme settings, and opt-in unattended installation and injection references. See [Phase 4 design](phase4-design.md).
+- **Phase 5 (in progress):** a homelab systemd timer for metadata-only update PRs, optional Telegram notifications, and a separate persistent cache refresh command. See [Phase 5 design](phase5-design.md) and [deployment guide](phase5-deployment.md). GitHub Actions scheduling and QEMU boot tests remain optional follow-ups.
 
-Each phase needs explicit authorization before implementation, as requested in the original brief. Open work as PRs against `main` and preserve the PowerShell downloader's supported invocation in future moves.
+Phases 2–5 need explicit authorization before implementation, as requested in the original brief. Open work as PRs against `main` and preserve the PowerShell downloader's supported invocation in future moves.

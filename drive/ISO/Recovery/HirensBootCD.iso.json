@@ -1,0 +1,10 @@
+{
+  "name": "Hiren's BootCD PE x64",
+  "description": "Official Windows PE recovery and diagnostics image",
+  "productUrl": "https://www.hirensbootcd.org/download/",
+  "source": {
+    "provider": "hiren"
+  },
+  "profiles": ["essential", "standard", "full"],
+  "ventoy": { "alias": "Hiren's BootCD PE", "class": "hiren", "tip": "Windows PE recovery and diagnostics" }
+}
