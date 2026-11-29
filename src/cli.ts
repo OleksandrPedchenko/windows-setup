@@ -1,10 +1,12 @@
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { join, resolve } from 'node:path';
 import { realpath } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { downloadToCache, defaultCacheRoot, importToCache } from './cache.js';
 import { discover } from './descriptors.js';
 import { compare, readLock, writeLock, type LockEntry } from './lock.js';
 import { ManualSourceError, resolveDownloadUrl, resolveMetadata, type ResolvedArtifact } from './providers.js';
+import { canonicalPath, isWithin } from './paths.js';
+import { deploy, selectFiles, targetFreeBytes, validateTarget, verifyTarget, type Profile } from './deploy.js';
 
 interface Options {
   root?: string;
@@ -35,25 +37,15 @@ function cell(value: string): string {
   return value.replaceAll('|', '\\|').replaceAll('\n', ' ');
 }
 
-async function canonicalPath(path: string): Promise<string> {
-  const missing: string[] = [];
-  let current = resolve(path);
-  for (;;) {
-    try { return resolve(await realpath(current), ...missing.reverse()); }
-    catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      missing.push(basename(current));
-      const parent = dirname(current);
-      if (parent === current) throw error;
-      current = parent;
-    }
-  }
+function assertExternalCache(root: string, cache: string): void {
+  if (isWithin(root, cache)) throw new Error('cache must be outside the repository');
 }
 
-function assertExternalCache(root: string, cache: string): void {
-  const path = relative(root, cache);
-  if (!path || (path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path))) {
-    throw new Error('cache must be outside the repository');
+async function validateCache(root: string, cache: string): Promise<void> {
+  assertExternalCache(resolve(root), resolve(cache));
+  const canonicalRoot = await realpath(root);
+  for (const path of [cache, join(cache, 'artifacts'), join(cache, 'temporary'), join(cache, 'index.json')]) {
+    assertExternalCache(canonicalRoot, await canonicalPath(path));
   }
 }
 
@@ -62,7 +54,7 @@ export async function main(args: string[], options: Options = {}): Promise<numbe
   const output = options.output || console.log;
   const fetcher = options.fetcher || fetch;
   const [command, ...rest] = args;
-  if (!command || !['list', 'validate', 'check-updates', 'download', 'import'].includes(command)) throw new Error('usage: toolkit <list|validate|check-updates|download|import>');
+  if (!command || !['list', 'validate', 'check-updates', 'download', 'import', 'plan', 'build', 'sync', 'verify'].includes(command)) throw new Error('usage: toolkit <list|validate|check-updates|download|import|plan|build|sync|verify>');
   const artifacts = await discover(join(root, 'drive'));
   if (command === 'list' || command === 'validate') {
     if (rest.length) throw new Error(`${command} accepts no arguments`);
@@ -101,6 +93,43 @@ export async function main(args: string[], options: Options = {}): Promise<numbe
     } else for (const result of results) output(`${result.status}\t${result.destination}\told: ${describe(result.previous)}\tnew: ${describe(result.current)}${result.error ? `\terror: ${result.error}` : ''}`);
     return results.some(result => result.status === 'source-unavailable') ? 1 : 0;
   }
+  if (['plan', 'build', 'sync', 'verify'].includes(command)) {
+    let cache = defaultCacheRoot();
+    let target: string | undefined;
+    let profile: Profile | undefined;
+    let dryRun = false;
+    for (let i = 0; i < rest.length; i++) {
+      if (rest[i] === '--cache' && rest[i + 1]) cache = rest[++i];
+      else if ((rest[i] === '--target' || rest[i] === '--output') && rest[i + 1]) {
+        if (target || (command === 'build' ? rest[i] !== '--output' : rest[i] !== '--target')) throw new Error(`invalid target option: ${rest[i]}`);
+        target = rest[++i];
+      } else if (rest[i] === '--profile' && rest[i + 1]) {
+        const value = rest[++i];
+        if (!['essential', 'standard', 'full'].includes(value)) throw new Error(`unknown profile: ${value}`);
+        profile = value as Profile;
+      } else if (rest[i] === '--dry-run' && (command === 'build' || command === 'sync')) dryRun = true;
+      else throw new Error(`unknown option: ${rest[i]}`);
+    }
+    if (command === 'verify') {
+      if (!target || profile || dryRun) throw new Error('usage: toolkit verify --target PATH');
+      const results = await verifyTarget(root, cache, resolve(target));
+      for (const result of results) output(`${result.status === 'unchanged' ? 'ok' : result.reason}\t${result.destination}`);
+      return results.some(result => result.status === 'conflict') ? 1 : 0;
+    }
+    if (command !== 'plan' && !target) throw new Error(command === 'build' ? 'usage: toolkit build --output PATH [--profile NAME] [--cache PATH] [--dry-run]' : 'usage: toolkit sync --target PATH [--profile NAME] [--cache PATH] [--dry-run]');
+    await validateCache(root, cache);
+    const selection = await selectFiles(root, cache, artifacts, lock, profile);
+    if (command === 'plan') {
+      for (const file of selection.files) output(`${file.issue ? 'missing' : file.kind === 'ordinary' ? 'source' : 'cached'}\t${file.destination}\t${file.version || '-'}\t${file.sizeBytes ?? file.estimatedBytes ?? '?'} bytes${file.sizeIsEstimate ? ' (estimate)' : ''}${file.issue ? `\t${file.issue}` : ''}`);
+      output(`Known size: ${selection.knownBytes} bytes; estimated extra: ${selection.estimatedBytes} bytes; uncertain: ${selection.uncertain.length}; missing: ${selection.missing.length}`);
+      if (target) { await validateTarget(root, cache, resolve(target), 'verify'); output(`Target free: ${await targetFreeBytes(target)} bytes`); }
+      return selection.missing.length ? 1 : 0;
+    }
+    const result = await deploy(root, cache, resolve(target!), command as 'build' | 'sync', selection, profile, dryRun);
+    for (const action of result.actions) output(`${action.status}\t${action.destination}${action.reason ? `\t${action.reason}` : ''}`);
+    output(`Staging including state reserve: ${result.requiredBytes} bytes; free: ${result.freeBytes} bytes${dryRun ? '; dry run' : ''}`);
+    return result.actions.some(action => action.status === 'conflict') ? 1 : 0;
+  }
   const positionals: string[] = [];
   let cache = defaultCacheRoot();
   for (let i = 0; i < rest.length; i++) {
@@ -112,11 +141,7 @@ export async function main(args: string[], options: Options = {}): Promise<numbe
   if (!destination || positionals.length !== (command === 'import' ? 2 : 1)) throw new Error(command === 'import'
     ? 'usage: toolkit import <destination> <file> [--cache PATH]'
     : 'usage: toolkit download <destination> [--cache PATH]');
-  assertExternalCache(resolve(root), resolve(cache));
-  const canonicalRoot = await realpath(root);
-  for (const path of [cache, join(cache, 'artifacts'), join(cache, 'temporary'), join(cache, 'index.json')]) {
-    assertExternalCache(canonicalRoot, await canonicalPath(path));
-  }
+  await validateCache(root, cache);
   const selected = artifacts.find(item => item.destination === destination);
   if (!selected) throw new Error(`unknown artifact: ${destination}`);
   const locked = lock[destination];
