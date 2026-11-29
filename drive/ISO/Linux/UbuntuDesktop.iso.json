@@ -8,5 +8,6 @@
     "checksumFile": "SHA256SUMS",
     "assetPattern": "^ubuntu-(26\\.04(?:\\.\\d+)?)-desktop-amd64\\.iso$"
   },
-  "profiles": ["standard", "full"]
+  "profiles": ["standard", "full"],
+  "ventoy": { "alias": "Ubuntu Desktop LTS", "class": "ubuntu", "tip": "Ubuntu Desktop 26.04 LTS amd64" }
 }

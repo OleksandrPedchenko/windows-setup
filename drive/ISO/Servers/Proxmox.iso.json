@@ -8,5 +8,6 @@
     "checksumFile": "SHA256SUMS",
     "assetPattern": "^proxmox-ve_(\\d+\\.\\d+-\\d+)\\.iso$"
   },
-  "profiles": ["essential", "standard", "full"]
+  "profiles": ["essential", "standard", "full"],
+  "ventoy": { "alias": "Proxmox VE", "class": "proxmox", "tip": "Proxmox VE installer" }
 }

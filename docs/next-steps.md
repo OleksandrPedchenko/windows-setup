@@ -4,9 +4,9 @@ This repository is the starting point. The original [Ventoy toolkit brief](vento
 
 ## Current boundary
 
-- `drive/` is the proposed USB content tree. It now contains the existing Windows downloader and Phase 1 ISO descriptors. `drive/ventoy/ventoy.json` should appear when actual Ventoy configuration is implemented; empty placeholder files would be copied to a USB drive.
+- `drive/` is the USB content tree. It contains the existing Windows downloader, ISO descriptors, and the editable Ventoy base configuration.
 - `tests/`, `docs/`, `.github/`, and `validate.ps1` are repository tooling and stay outside `drive/`.
-- Do not copy `*.json` descriptors to a prepared drive. Ordinary tracked JSON such as `packages.json` and future `ventoy.json` is copied normally. Exclude ignored local configuration and generated `downloads/` directories from any build or sync.
+- Do not copy `*.json` descriptors to a prepared drive. Ordinary tracked JSON such as `packages.json` is copied normally; `ventoy.json` is generated from its editable base. Exclude ignored local configuration and generated `downloads/` directories from any build or sync.
 - The existing downloader still uses PowerShell and WinGet. The new Ventoy metadata and cache toolkit uses Node.js and TypeScript without changing the downloader's prompts, flags, or config format.
 
 ## Phase 1 implementation record
@@ -34,7 +34,7 @@ The Phase 1 completion check is: a descriptor can be discovered, its upstream me
 
 - **Phase 2 (in progress):** add verified local imports and broaden the official collection with Debian, Ubuntu LTS, and Proxmox Backup Server. Add specialized providers only when a verified source requires one. See [Phase 2 design](phase2-design.md).
 - **Phase 3 (in progress):** local build output, optional profiles, storage planning, safe USB sync, per-drive installed state, and verification. Never format a USB or delete unrelated files. See [Phase 3 design](phase3-design.md).
-- **Phase 4:** Ventoy configuration generated only for selected artifacts, with a clear boundary between generated and manually maintained sections. Verify Ventoy keys against official documentation.
+- **Phase 4 (in progress):** Ventoy configuration generated only for selected artifacts, with an editable base file, GUI theme settings, and opt-in unattended installation and injection references. See [Phase 4 design](phase4-design.md).
 - **Phase 5:** homelab scheduling, update PRs, notifications, and optional boot testing. Keep the CLI independent of any scheduler.
 
 Phases 2–5 need explicit authorization before implementation, as requested in the original brief. Open work as PRs against `main` and preserve the PowerShell downloader's supported invocation in future moves.

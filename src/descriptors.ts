@@ -15,7 +15,7 @@ export interface Descriptor {
   estimatedSizeBytes?: number;
   profiles?: string[];
   productUrl?: string;
-  ventoy?: { alias?: string; class?: string; tip?: string };
+  ventoy?: { alias?: string; class?: string; tip?: string; autoInstall?: string; injection?: string };
 }
 
 export interface Artifact {
@@ -58,6 +58,14 @@ function pattern(value: unknown): string {
   const text = nonempty(value, 'assetPattern');
   try { new RegExp(text); } catch { throw new Error('assetPattern must be a valid regex'); }
   return text;
+}
+
+function ventoyPath(value: unknown, field: string, extension: RegExp): string {
+  const path = nonempty(value, field);
+  if (!path.startsWith('/ventoy/') || path.split('/').some(part => part === '.' || part === '..' || part.includes('\\') || /[\x00-\x1f]/.test(part)) || !extension.test(path)) {
+    throw new Error(`${field} must be an absolute /ventoy/ path with a supported extension`);
+  }
+  return path;
 }
 
 export function parseDescriptor(value: unknown): Descriptor {
@@ -108,11 +116,13 @@ export function parseDescriptor(value: unknown): Descriptor {
   }
   if (raw.ventoy !== undefined) {
     const ventoy = object(raw.ventoy);
-    knownFields(ventoy, ['alias', 'class', 'tip'], 'ventoy');
+    knownFields(ventoy, ['alias', 'class', 'tip', 'autoInstall', 'injection'], 'ventoy');
     descriptor.ventoy = {};
     for (const key of ['alias', 'class', 'tip'] as const) {
       if (ventoy[key] !== undefined) descriptor.ventoy[key] = nonempty(ventoy[key], `ventoy.${key}`);
     }
+    if (ventoy.autoInstall !== undefined) descriptor.ventoy.autoInstall = ventoyPath(ventoy.autoInstall, 'ventoy.autoInstall', /\.(xml|json|cfg)$/i);
+    if (ventoy.injection !== undefined) descriptor.ventoy.injection = ventoyPath(ventoy.injection, 'ventoy.injection', /\.(zip|7z|tar\.(gz|bz2|xz|lzma))$/i);
   }
   return descriptor;
 }

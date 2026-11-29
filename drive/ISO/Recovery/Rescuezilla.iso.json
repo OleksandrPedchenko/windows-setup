@@ -8,5 +8,6 @@
     "release": "latest",
     "assetPattern": "^rescuezilla-.*-64bit\\.resolute\\.iso$"
   },
-  "profiles": ["standard", "full"]
+  "profiles": ["standard", "full"],
+  "ventoy": { "alias": "Rescuezilla", "class": "rescuezilla", "tip": "Recovery and backup environment" }
 }

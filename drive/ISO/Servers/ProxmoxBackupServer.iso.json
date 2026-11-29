@@ -8,5 +8,6 @@
     "checksumFile": "SHA256SUMS",
     "assetPattern": "^proxmox-backup-server_(\\d+\\.\\d+-\\d+)\\.iso$"
   },
-  "profiles": ["standard", "full"]
+  "profiles": ["standard", "full"],
+  "ventoy": { "alias": "Proxmox Backup Server", "class": "proxmox", "tip": "Proxmox Backup Server installer" }
 }

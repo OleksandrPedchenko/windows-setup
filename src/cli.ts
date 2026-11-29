@@ -7,6 +7,7 @@ import { compare, readLock, writeLock, type LockEntry } from './lock.js';
 import { ManualSourceError, resolveDownloadUrl, resolveMetadata, type ResolvedArtifact } from './providers.js';
 import { canonicalPath, isWithin } from './paths.js';
 import { deploy, selectFiles, targetFreeBytes, validateTarget, verifyTarget, type Profile } from './deploy.js';
+import { generateVentoyConfig } from './ventoy.js';
 
 interface Options {
   root?: string;
@@ -58,7 +59,7 @@ export async function main(args: string[], options: Options = {}): Promise<numbe
   const artifacts = await discover(join(root, 'drive'));
   if (command === 'list' || command === 'validate') {
     if (rest.length) throw new Error(`${command} accepts no arguments`);
-    if (command === 'validate') output(`Valid: ${artifacts.length} descriptors`);
+    if (command === 'validate') { await generateVentoyConfig(root, artifacts); output(`Valid: ${artifacts.length} descriptors and Ventoy configuration`); }
     else for (const item of artifacts) output(`${item.destination}\t${item.descriptor.name}\t${item.descriptor.source.provider}`);
     return 0;
   }

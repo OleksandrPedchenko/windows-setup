@@ -124,3 +124,36 @@ test('plan labels estimated sizes and rejects reserved state paths in source tre
     await assert.rejects(main(['plan', '--cache', f.cache], { root: f.root, output: () => {} }), /unsafe drive path/);
   } finally { await f.cleanup(); }
 });
+
+test('build and sync generate profile-specific Ventoy config without changing its source', async () => {
+  const f = await fixture();
+  try {
+    await mkdir(join(f.root, 'drive', 'ventoy'), { recursive: true });
+    await mkdir(join(f.root, 'drive', 'ventoy', 'injection'), { recursive: true });
+    await writeFile(join(f.root, 'drive', 'ventoy', 'injection', 'drivers.zip'), 'driver archive fixture');
+    await writeFile(join(f.root, 'drive', 'ventoy', 'injection', 'other.7z'), 'other driver archive fixture');
+    const base = '{"control":[{"VTOY_DEFAULT_MENU_MODE":"1"}]}';
+    await writeFile(join(f.root, 'drive', 'ventoy', 'ventoy.json'), base);
+    await writeFile(join(f.root, 'drive', `${f.destination}.json`), JSON.stringify({ name: 'Windows 11', source: { provider: 'manual' }, profiles: ['essential', 'full'], ventoy: { alias: 'Windows 11', injection: '/ventoy/injection/drivers.zip' } }));
+    await writeFile(join(f.root, 'drive', 'ISO', 'Other.iso.json'), JSON.stringify({ name: 'Other', source: { provider: 'manual' }, profiles: ['full'], ventoy: { alias: 'Other', injection: '/ventoy/injection/other.7z' } }));
+    const other = Buffer.from('other image');
+    const otherHash = createHash('sha256').update(other).digest('hex');
+    await writeFile(join(f.cache, 'artifacts', otherHash), other);
+    await writeLock(join(f.root, 'toolkit.lock.json'), {
+      [f.destination]: { filename: 'upstream.iso', version: '1', sha256: f.sha256, sizeBytes: f.bytes.length },
+      'ISO/Other.iso': { filename: 'other.iso', version: '1', sha256: otherHash, sizeBytes: other.length }
+    });
+    await main(['build', '--output', f.target, '--cache', f.cache, '--profile', 'essential'], { root: f.root, output: () => {} });
+    let config = JSON.parse(await readFile(join(f.target, 'ventoy', 'ventoy.json'), 'utf8'));
+    assert.deepEqual(config.menu_alias, [{ image: `/${f.destination}`, alias: 'Windows 11' }]);
+    assert.deepEqual(config.injection, [{ image: `/${f.destination}`, archive: '/ventoy/injection/drivers.zip' }]);
+    assert.equal(await readFile(join(f.target, 'ventoy', 'injection', 'drivers.zip'), 'utf8'), 'driver archive fixture');
+    await assert.rejects(access(join(f.target, 'ventoy', 'injection', 'other.7z')));
+    assert.equal(await readFile(join(f.root, 'drive', 'ventoy', 'ventoy.json'), 'utf8'), base);
+    await main(['sync', '--target', f.target, '--cache', f.cache, '--profile', 'full'], { root: f.root, output: () => {} });
+    config = JSON.parse(await readFile(join(f.target, 'ventoy', 'ventoy.json'), 'utf8'));
+    assert.equal(config.menu_alias.length, 2);
+    assert.equal(await readFile(join(f.target, 'ventoy', 'injection', 'other.7z'), 'utf8'), 'other driver archive fixture');
+    assert.equal(await main(['verify', '--target', f.target, '--cache', f.cache], { root: f.root, output: () => {} }), 0);
+  } finally { await f.cleanup(); }
+});

@@ -8,5 +8,6 @@
     "checksumFile": "SHA256SUMS",
     "assetPattern": "^debian-(\\d+\\.\\d+\\.\\d+)-amd64-netinst\\.iso$"
   },
-  "profiles": ["standard", "full"]
+  "profiles": ["standard", "full"],
+  "ventoy": { "alias": "Debian netinst", "class": "debian", "tip": "Debian amd64 network installer" }
 }

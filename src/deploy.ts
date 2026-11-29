@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { copyFile, lstat, mkdir, readFile, readdir, rename, rm, stat, statfs, writeFile, realpath } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { basename, dirname, join, parse, relative, resolve, sep } from 'node:path';
@@ -6,11 +6,13 @@ import { fileHash } from './cache.js';
 import type { Artifact } from './descriptors.js';
 import type { Lock, LockEntry } from './lock.js';
 import { canonicalPath, isWithin } from './paths.js';
+import { generateVentoyConfig } from './ventoy.js';
 
 export type Profile = 'essential' | 'standard' | 'full';
 export interface SelectedFile {
   destination: string;
   source?: string;
+  content?: string;
   sha256?: string;
   sizeBytes?: number;
   estimatedBytes?: number;
@@ -41,7 +43,7 @@ async function optionalStat(path: string) {
   catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined; throw error; }
 }
 
-async function collectOrdinary(drive: string, descriptorPaths: Set<string>, artifactPaths: Set<string>): Promise<SelectedFile[]> {
+async function collectOrdinary(drive: string, descriptorPaths: Set<string>, artifactPaths: Set<string>, selectedArchives: Set<string>, knownArchives: Set<string>): Promise<SelectedFile[]> {
   const files: SelectedFile[] = [];
   async function visit(dir: string): Promise<void> {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -52,8 +54,11 @@ async function collectOrdinary(drive: string, descriptorPaths: Set<string>, arti
       if (entry.isSymbolicLink()) throw new Error(`symlink under drive/: ${destination}`);
       if (entry.isDirectory()) { if (entry.name.toLowerCase() !== 'downloads') await visit(path); continue; }
       if (!entry.isFile()) throw new Error(`unsupported drive entry: ${destination}`);
-      if (descriptorPaths.has(destination) || artifactPaths.has(destination)) continue;
-      if (/\.(iso|img|exe|zip|msi)$/i.test(destination)) throw new Error(`unmanaged binary under drive/: ${destination}`);
+      if (descriptorPaths.has(destination) || artifactPaths.has(destination) || destination === 'ventoy/ventoy.json') continue;
+      if (knownArchives.has(destination) && !selectedArchives.has(destination)) continue;
+      if (/\.(iso|img|exe|zip|msi|7z|tar\.(?:gz|bz2|xz|lzma))$/i.test(destination) && !selectedArchives.has(destination)) {
+        throw new Error(`unmanaged binary under drive/: ${destination}`);
+      }
       const info = await stat(path);
       files.push({ destination, source: path, sha256: await fileHash(path), sizeBytes: info.size, kind: 'ordinary' });
     }
@@ -65,9 +70,14 @@ async function collectOrdinary(drive: string, descriptorPaths: Set<string>, arti
 export async function selectFiles(root: string, cache: string, artifacts: Artifact[], lock: Lock, profile?: Profile): Promise<Selection> {
   const descriptorPaths = new Set(artifacts.map(item => `${item.destination}.json`));
   const artifactPaths = new Set(artifacts.map(item => item.destination));
-  const files = await collectOrdinary(join(root, 'drive'), descriptorPaths, artifactPaths);
-  for (const item of artifacts) {
-    if (profile && !item.descriptor.profiles?.includes(profile)) continue;
+  const selectedArtifacts = artifacts.filter(item => !profile || item.descriptor.profiles?.includes(profile));
+  const archivePath = (item: Artifact) => item.descriptor.ventoy?.injection?.slice(1);
+  const knownArchives = new Set(artifacts.map(archivePath).filter((path): path is string => !!path));
+  const selectedArchives = new Set(selectedArtifacts.map(archivePath).filter((path): path is string => !!path));
+  const files = await collectOrdinary(join(root, 'drive'), descriptorPaths, artifactPaths, selectedArchives, knownArchives);
+  const config = await generateVentoyConfig(root, selectedArtifacts);
+  if (config !== undefined) files.push({ destination: 'ventoy/ventoy.json', content: config, sha256: createHash('sha256').update(config).digest('hex'), sizeBytes: Buffer.byteLength(config), kind: 'ordinary' });
+  for (const item of selectedArtifacts) {
     const locked = lock[item.destination];
     const selected: SelectedFile = { destination: item.destination, kind: 'artifact', ...(locked?.version && { version: locked.version }) };
     selected.estimatedBytes = locked?.sizeBytes || item.descriptor.estimatedSizeBytes;
@@ -169,7 +179,7 @@ export async function deploy(root: string, cache: string, target: string, mode: 
   for (const file of selection.files) {
     const path = await safeTargetPath(target, file.destination);
     const info = await optionalStat(path);
-    if (file.issue || !file.sha256 || !file.source) { actions.push({ destination: file.destination, status: 'conflict', reason: file.issue || 'missing source', sizeBytes: 0 }); continue; }
+    if (file.issue || !file.sha256 || (!file.source && file.content === undefined)) { actions.push({ destination: file.destination, status: 'conflict', reason: file.issue || 'missing source', sizeBytes: 0 }); continue; }
     if (!info) { actions.push({ destination: file.destination, status: 'add', sizeBytes: file.sizeBytes! }); continue; }
     if (!info.isFile()) { actions.push({ destination: file.destination, status: 'conflict', reason: 'destination is not a regular file', sizeBytes: 0 }); continue; }
     const actual = await fileHash(path);
@@ -192,7 +202,8 @@ export async function deploy(root: string, cache: string, target: string, mode: 
     await safeTargetPath(target, action.destination);
     const temporary = join(dirname(path), `.${basename(path)}.${randomUUID()}.part`);
     try {
-      await copyFile(file.source!, temporary, constants.COPYFILE_EXCL);
+      if (file.content !== undefined) await writeFile(temporary, file.content, { flag: 'wx' });
+      else await copyFile(file.source!, temporary, constants.COPYFILE_EXCL);
       if ((await stat(temporary)).size !== file.sizeBytes || await fileHash(temporary) !== file.sha256) throw new Error(`staged checksum mismatch: ${action.destination}`);
       const current = await optionalStat(path);
       if (action.status === 'add' ? !!current : !current?.isFile() || await fileHash(path) !== state.files[action.destination]?.sha256) {
