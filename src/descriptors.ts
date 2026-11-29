@@ -6,6 +6,7 @@ export type Source =
   | { provider: 'github-release'; repository: string; release: string; assetPattern: string }
   | { provider: 'checksum-index'; baseUrl: string; checksumFile: string; assetPattern: string; release?: string }
   | { provider: 'microsoft'; product: 'windows10' | 'windows11'; language: 'en-US'; architecture: 'x64' }
+  | { provider: 'hiren' }
   | { provider: 'manual'; url?: string };
 
 export interface Descriptor {
@@ -98,6 +99,9 @@ export function parseDescriptor(value: unknown): Descriptor {
     knownFields(source, ['provider', 'url'], 'source');
     parsedSource = { provider };
     if (source.url !== undefined) parsedSource.url = https(source.url, 'source.url');
+  } else if (provider === 'hiren') {
+    knownFields(source, ['provider'], 'source');
+    parsedSource = { provider };
   } else if (provider === 'microsoft') {
     knownFields(source, ['provider', 'product', 'language', 'architecture'], 'source');
     if (source.product !== 'windows10' && source.product !== 'windows11') throw new Error('source.product must be windows10 or windows11');

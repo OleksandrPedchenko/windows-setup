@@ -16,6 +16,7 @@ npm run toolkit -- check-updates
 npm run --silent toolkit -- check-updates --report json
 npm run toolkit -- check-updates --write-lock
 npm run toolkit -- download ISO/Servers/Proxmox.iso
+npm run toolkit -- download ISO/Recovery/HirensBootCD.iso
 npm run toolkit -- import ISO/Windows/Windows11.iso ~/Downloads/Windows11.iso
 npm run toolkit -- plan --profile essential
 npm run toolkit -- build --output ./build/ventoy --profile essential --dry-run
@@ -31,7 +32,7 @@ npm run toolkit -- verify --target /Volumes/Ventoy
 
 For a homelab, `npm run automation -- update` checks upstream metadata and opens a lock-file PR when an image meaningfully changes. It runs from a clean dedicated checkout on `main`, requires authenticated `gh`, and never downloads an ISO. `npm run automation -- cache --profile essential --cache /srv/ventoy-cache` separately refreshes the persistent verified cache after lock updates are approved. See [Phase 5 deployment](docs/phase5-deployment.md) for systemd units and optional Telegram notifications.
 
-The descriptors include Debian netinst, Ubuntu Desktop LTS, Proxmox VE and Backup Server, Rescuezilla, and Windows 10/11 English x64. Windows metadata checks run automatically on macOS; `download` obtains a fresh official ISO link and streams the ISO into the verified cache. Microsoft sometimes rejects link generation even after session registration, so an unattended download can still fail; `import` provides a verified fallback for a browser-downloaded ISO. `build` and `sync` require the selected ISOs to be in the verified cache first. They never format a drive or remove unrelated files. `sync` does not detect whether Ventoy is installed, so point `--target` at the correct existing data partition. See the [toolkit guide](docs/toolkit.md) for details. The repository is available under the [MIT license](LICENSE).
+The descriptors include Debian netinst, Ubuntu Desktop LTS, Proxmox VE and Backup Server, Rescuezilla, Hiren's BootCD PE x64, and Windows 10/11 English x64. Hiren's version and publisher SHA-256 are checked from its official page; the ISO downloads through the official link and is verified before caching. Windows metadata checks run automatically on macOS; `download` obtains a fresh official ISO link and streams the ISO into the verified cache. Microsoft sometimes rejects link generation even after session registration, so an unattended download can still fail; `import` provides a verified fallback for a browser-downloaded ISO. `build` and `sync` require the selected ISOs to be in the verified cache first. They never format a drive or remove unrelated files. `sync` does not detect whether Ventoy is installed, so point `--target` at the correct existing data partition. See the [toolkit guide](docs/toolkit.md) for details. The repository is available under the [MIT license](LICENSE).
 
 ## Requirements
 

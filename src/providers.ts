@@ -1,5 +1,6 @@
 import type { Descriptor } from './descriptors.js';
 import { microsoftDownloadUrl, microsoftMetadata } from './microsoft.js';
+import { parseHirenPage } from './hiren.js';
 
 export interface ResolvedArtifact {
   filename: string;
@@ -54,6 +55,7 @@ export async function resolveMetadata(descriptor: Descriptor, fetcher: typeof fe
   const source = descriptor.source;
   if (source.provider === 'manual') throw new ManualSourceError(`${descriptor.name} requires manual download`);
   if (source.provider === 'microsoft') return microsoftMetadata(source, fetcher);
+  if (source.provider === 'hiren') return parseHirenPage(await (await request('https://www.hirensbootcd.org/download/', fetcher)).text());
   if (source.provider === 'direct') {
     const url = httpsUrl(source.url);
     return {
