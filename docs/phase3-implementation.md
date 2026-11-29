@@ -55,5 +55,5 @@
 ### Task 4: Stacked PR
 
 - [x] Review changes and run `git diff --check`.
-- [ ] Open a PR from `codex/ventoy-phase3` into `codex/ventoy-phase2`.
-- [ ] Wait for macOS, Ubuntu, and Windows CI.
+- [x] Open a PR from `codex/ventoy-phase3` into `codex/ventoy-phase2`.
+- [x] Wait for macOS, Ubuntu, and Windows CI.
